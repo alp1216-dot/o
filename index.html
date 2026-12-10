@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Harry Potter 3D Açık Dünya</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',sans-serif}
+  body{overflow:hidden;background:#87ceeb;color:#fff}
+  #ui{position:fixed;top:10px;left:10px;display:flex;gap:10px;align-items:center;background:rgba(15,23,42,0.88);padding:8px 14px;border-radius:8px;border:1px solid #475569;z-index:10}
+  button{background:#2563eb;color:#fff;border:0;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:12px}
+  .on{background:#dc2626}
+  #menu{position:fixed;top:10px;right:10px;width:305px;max-height:92vh;overflow-y:auto;background:rgba(15,23,42,0.9);border:1px solid #475569;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:5px;z-index:10}
+  .sb{background:#1e293b;text-align:left;padding:6px 8px;border:1px solid #334155;border-radius:5px;width:100%;color:#fff}
+  .sb:hover{border-color:#fbbf24;background:#334155}
+  .st{font-weight:bold;font-size:12px;color:#f8fafc}
+  .sd{font-size:10px;color:#94a3b8;margin-top:2px}
+  #cross{position:fixed;top:50%;left:50%;width:14px;height:14px;border:2px solid rgba(255,255,255,0.8);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:5}
+  #help{position:fixed;bottom:10px;left:10px;background:rgba(15,23,42,0.85);padding:6px 12px;border-radius:6px;font-size:12px;color:#cbd5e1;z-index:10}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<div id="ui">
+  <span>❤️ <b id="hp" style="color:#ef4444">100</b></span>
+  <span>✨ <b id="sc" style="color:#fbbf24">0</b></span>
+  <span id="broomStatus" style="color:#fbbf24;font-size:12px;font-weight:bold">🚶 Yerde (Süpürge: Accio)</span>
+  <button id="mic">🎤 Mikrofonu Aç</button>
+  <span id="ls" style="color:#34d399;font-size:12px">Hazır</span>
+</div>
+<div id="menu"><b style="color:#38bdf8;font-size:13px">📜 30 Büyü ve Anlamları (Söyle/Tıkla)</b></div>
+<div id="cross"></div>
+<div id="help">Yürü/Uç: W-A-S-D | Etrafa Bak: Ekrana Tıkla & Fareyi Çevir | Yüksel/Alçal: Space / Shift | Süpürge: "Accio Süpürge"</div>
+<canvas id="gl"></canvas>
+
+<script>
+const spells=[
+  {n:'Accio Süpürge (Firebolt)',d:'Uçan süpürgeni büyüyerek yanına çağırır ve uçmanı sağlar.',kw:['accio','süpürge','firebolt','uç'],col:[1,0.75,0.1],dmg:0,t:'broom'},
+  {n:'Expecto Patronum',d:'Ruh Emicileri dağıtan koruyucu gümüş dalga.',kw:['expecto','patronum','patronus'],col:[0.88,0.95,1],dmg:120,t:'aoe'},
+  {n:'Protego Maxima',d:'Etrafında 3D koruyucu sihir küresi açar.',kw:['protego','kalkan'],col:[0.22,0.74,0.97],dmg:0,t:'shd'},
+  {n:'Stupefy',d:'Hedefi sersemleten hızlı kızıl büyü fırlatır.',kw:['stupefy','sersemlet'],col:[0.94,0.27,0.27],dmg:65,t:'prj'},
+  {n:'Expelliarmus',d:'Rakibin silahını düşüren güçlü kızıl ışın.',kw:['expelliarmus','silah'],col:[0.98,0.45,0.09],dmg:85,t:'prj'},
+  {n:'Lumos Maxima',d:'Güneş ışığını güçlendirip çevreyi aydınlatır.',kw:['lumos','ışık'],col:[1,0.94,0.54],dmg:50,t:'light'},
+  {n:'Nox',d:'Asa ışığını söndürür, gölgeleri sakinleştirir.',kw:['nox','karanlık'],col:[0.4,0.45,0.55],dmg:20,t:'aoe'},
+  {n:'Incendio',d:'Hedefe yakıcı ateş topu gönderir.',kw:['incendio','ateş'],col:[0.86,0.15,0.15],dmg:95,t:'prj'},
+  {n:'Glacius',d:'Düşmanları dondurup yavaşlatır.',kw:['glacius','buz'],col:[0.4,0.9,0.98],dmg:45,t:'frz'},
+  {n:'Episkey',d:'Yaraları iyileştirip +30 can yeniler.',kw:['episkey','iyileş','can'],col:[0.29,0.87,0.5],dmg:0,t:'heal'},
+  {n:'Bombarda',d:'Hedef noktada şiddetli patlama yaratır.',kw:['bombarda','patlat'],col:[0.98,0.57,0.24],dmg:130,t:'prj'},
+  {n:'Sectumsempra',d:'Derin kesikler açan karanlık kesici büyü.',kw:['sectumsempra','kes'],col:[0.75,0.52,0.99],dmg:115,t:'prj'},
+  {n:'Fiendfyre',d:'Her şeyi yakan cehennem ateşi dalgası.',kw:['fiendfyre','cehennem'],col:[0.96,0.25,0.37],dmg:150,t:'aoe'},
+  {n:'Wingardium Leviosa',d:'Seni havaya kaldırıp uçuşa geçirir.',kw:['wingardium','leviosa','uçur'],col:[0.65,0.95,0.82],dmg:0,t:'fly'},
+  {n:'Avada Kedavra',d:'Anında yok eden yeşil öldüren lanet.',kw:['avada','kedavra'],col:[0.13,0.77,0.37],dmg:999,t:'prj'},
+  {n:'Crucio',d:'Hedefe ağır hasar veren işkence laneti.',kw:['crucio','işkence'],col:[0.6,0.1,0.1],dmg:135,t:'prj'},
+  {n:'Imperio',d:'Düşmanı kontrol altına alıp durdurur.',kw:['imperio','kontrol'],col:[0.99,0.88,0.28],dmg:60,t:'frz'},
+  {n:'Riddikulus',d:'Karanlık yaratıkları zayıflatıp dağıtır.',kw:['riddikulus','komik'],col:[0.96,0.45,0.71],dmg:75,t:'aoe'},
+  {n:'Petrificus Totalus',d:'Düşmanın vücudunu taş gibi kilitler.',kw:['petrificus','kilitle'],col:[0.58,0.64,0.72],dmg:55,t:'frz'},
+  {n:'Confringo',d:'Dokunduğu yeri havaya uçuran patlayıcı lanet.',kw:['confringo','havaya'],col:[0.92,0.35,0.05],dmg:120,t:'prj'},
+  {n:'Diffindo',d:'Hedefi ortadan kesen keskin ışın.',kw:['diffindo','ayır'],col:[0.22,0.74,0.97],dmg:85,t:'prj'},
+  {n:'Reducto',d:'Düşmanları parçalayıp toz haline getirir.',kw:['reducto','toz'],col:[0.38,0.65,0.98],dmg:110,t:'prj'},
+  {n:'Arresto Momentum',d:'Yaklaşan tehlikelerin hızını yavaşlatır.',kw:['arresto','yavaşlat'],col:[0.73,0.9,0.99],dmg:30,t:'frz'},
+  {n:'Ascendio',d:'Seni hızla gökyüzüne fırlatır.',kw:['ascendio','yüksel'],col:[0.2,0.83,0.6],dmg:0,t:'fly'},
+  {n:'Depulso',d:'Yakındaki düşmanları geriye fırlatır.',kw:['depulso','it'],col:[0.51,0.55,0.97],dmg:70,t:'aoe'},
+  {n:'Flipendo',d:'Düşmanı geriye savuran çarpma büyüsü.',kw:['flipendo','savur'],col:[0.98,0.44,0.52],dmg:65,t:'prj'},
+  {n:'Aguamenti',d:'Asadan güçlü su dalgası fışkırtır.',kw:['aguamenti','su'],col:[0.01,0.52,0.78],dmg:60,t:'prj'},
+  {n:'Ventus',d:'Düşmanları savuran şiddetli hortum rüzgarı.',kw:['ventus','rüzgar'],col:[0.89,0.91,0.94],dmg:75,t:'aoe'},
+  {n:'Obliviate',d:'Düşmanın hafızasını silip durdurur.',kw:['obliviate','unut'],col:[0.85,0.71,0.99],dmg:80,t:'frz'},
+  {n:'Finite Incantatem',d:'Süpürge büyüsünü iptal edip yere indirir.',kw:['finite','in','yere'],col:[1,0.98,0.76],dmg:0,t:'land'}
+];
+
+const menu=document.getElementById('menu');
+spells.forEach((s,i)=>{
+  let b=document.createElement('button');b.className='sb';
+  b.innerHTML=`<div class="st">${i+1}. ${s.n}</div><div class="sd">${s.d}</div>`;
+  b.onclick=()=>cast(s);menu.appendChild(b);
+});
+
+const ls=document.getElementById('ls'),mic=document.getElementById('mic');
+let lcd=0;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){
+  const rec=new SR();rec.lang='tr-TR';rec.continuous=true;rec.interimResults=true;let on=false;
+  mic.onclick=()=>{
+    if(!on){try{rec.start();on=true;mic.className='on';mic.innerText='🛑 Dinliyor';ls.innerText='Büyü söyle!'}catch(e){ls.innerText='Hata: '+e.message}}
+    else{on=false;rec.stop();mic.className='';mic.innerText='🎤 Mikrofonu Aç';ls.innerText='Kapalı'}
+  };
+  rec.onresult=e=>{
+    let t=e.results[e.results.length-1][0].transcript.toLowerCase();ls.innerText='Duyulan: '+t;
+    if(Date.now()-lcd<600)return;
+    for(let s of spells)if(t.includes(s.n.toLowerCase())||s.kw.some(w=>t.includes(w))){lcd=Date.now();cast(s);break}
+  };
+  rec.onerror=e=>ls.innerText='Mikrofon Hatası: '+e.error;
+  rec.onend=()=>{if(on)try{rec.start()}catch(e){}};
+}else{mic.innerText='Ses Yok';mic.disabled=true}
+
+// YERLEŞİK 3D WEBGL MOTORU (HARİCİ KÜTÜPHANE GEREKTİRMEZ)
+const canvas=document.getElementById('gl');
+const gl=canvas.getContext('webgl');
+const vs=`attribute vec3 p,n;uniform mat4 m,v,pr;varying vec3 vn;void main(){vn=mat3(m)*n;gl_Position=pr*v*m*vec4(p,1.);}`;
+const fs=`precision mediump float;varying vec3 vn;uniform vec3 col,ld;uniform float amb;void main(){float d=max(dot(normalize(vn),normalize(ld)),0.);gl_FragColor=vec4(col*(amb+d*0.75),1.);}`;
+function sh(t,s){let o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o}
+const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+
+// 3D Küp Geometrisi
+const vData=new Float32Array([
+  -1,-1,1,0,0,1, 1,-1,1,0,0,1, 1,1,1,0,0,1, -1,-1,1,0,0,1, 1,1,1,0,0,1, -1,1,1,0,0,1,
+  1,-1,-1,0,0,-1, -1,-1,-1,0,0,-1, -1,1,-1,0,0,-1, 1,-1,-1,0,0,-1, -1,1,-1,0,0,-1, 1,1,-1,0,0,-1,
+  -1,1,1,0,1,0, 1,1,1,0,1,0, 1,1,-1,0,1,0, -1,1,1,0,1,0, 1,1,-1,0,1,0, -1,1,-1,0,1,0,
+  -1,-1,-1,0,-1,0, 1,-1,-1,0,-1,0, 1,-1,1,0,-1,0, -1,-1,-1,0,-1,0, 1,-1,1,0,-1,0, -1,-1,1,0,-1,0,
+  1,-1,1,1,0,0, 1,-1,-1,1,0,0, 1,1,-1,1,0,0, 1,-1,1,1,0,0, 1,1,-1,1,0,0, 1,1,1,1,0,0,
+  -1,-1,-1,-1,0,0, -1,-1,1,-1,0,0, -1,1,1,-1,0,0, -1,-1,-1,-1,0,0, -1,1,1,-1,0,0, -1,1,-1,-1,0,0
+]);
+const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vData,gl.STATIC_DRAW);
+const aP=gl.getAttribLocation(prog,'p'),aN=gl.getAttribLocation(prog,'n');
+gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,24,0);
+gl.enableVertexAttribArray(aN);gl.vertexAttribPointer(aN,3,gl.FLOAT,false,24,12);
+const uM=gl.getUniformLocation(prog,'m'),uV=gl.getUniformLocation(prog,'v'),uPr=gl.getUniformLocation(prog,'pr'),uCol=gl.getUniformLocation(prog,'col'),uLd=gl.getUniformLocation(prog,'ld'),uAmb=gl.getUniformLocation(prog,'amb');
+
+function m4Persp(fov,asp,n,f){let t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0])}
+function m4View(px,py,pz,yaw,pitch){
+  let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  let rx=cy,ry=0,rz=-sy, ux=sy*sp,uy=cp,uz=cy*sp, fx=sy*cp,fy=-sp,fz=cy*cp;
+  return new Float32Array([rx,ux,fx,0, ry,uy,fy,0, rz,uz,fz,0, -(rx*px+ry*py+rz*pz),-(ux*px+uy*py+uz*pz),-(fx*px+fy*py+fz*pz),1]);
+}
+function drawBox(x,y,z,sx,sy,sz,col,ry=0){
+  let c=Math.cos(ry),s=Math.sin(ry);
+  gl.uniformMatrix4fv(uM,false,new Float32Array([sx*c,0,-sx*s,0, 0,sy,0,0, sz*s,0,sz*c,0, x,y,z,1]));
+  gl.uniform3fv(uCol,col);
+  gl.drawArrays(gl.TRIANGLES,0,36);
+}
+
+let px=0,py=3,pz=25,yaw=0,pitch=0,flying=false,hp=100,sc=0,shd=0,over=false,keys={},sunAmb=0.55,wandCol=[1,0.9,0.5],kick=0,clk=0;
+let enemies=[],prjs=[],trees=[];
+for(let i=0;i<70;i++){let tx=(Math.random()-0.5)*240,tz=(Math.random()-0.5)*240;if(Math.hypot(tx,tz-25)>15)trees.push({x:tx,z:tz})}
+
+const broomStatus=document.getElementById('broomStatus');
+function setFlying(st){
+  flying=st;
+  broomStatus.innerText=st?'🧹 Uçuluyor (İnmek: Finite Incantatem)':'🚶 Yerde (Süpürge: Accio)';
+  broomStatus.style.color=st?'#34d399':'#fbbf24';
+  if(st&&py<7)py=9;
+}
+
+canvas.onclick=()=>canvas.requestPointerLock();
+document.addEventListener('mousemove',e=>{
+  if(document.pointerLockElement===canvas){yaw-=e.movementX*0.0025;pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*0.0025))}
+});
+onkeydown=e=>keys[e.code]=true;
+onkeyup=e=>keys[e.code]=false;
+
+setInterval(()=>{
+  if(over||enemies.length>=5)return;
+  let a=Math.random()*6.28,d=50+Math.random()*25;
+  enemies.push({x:px+Math.cos(a)*d,y:3+Math.random()*12,z:pz+Math.sin(a)*d,hp:100,frz:0});
+},3800);
+
+function cast(s){
+  if(over)return;
+  ls.innerText='✨ '+s.n;
+  wandCol=s.col;kick=0.25;
+  if(s.t==='broom')setFlying(true);
+  else if(s.t==='land')setFlying(false);
+  else if(s.t==='aoe')enemies.forEach(en=>{if(Math.hypot(en.x-px,en.y-py,en.z-pz)<45)en.hp-=s.dmg});
+  else if(s.t==='light'){sunAmb=0.95;setTimeout(()=>sunAmb=0.55,4000);enemies.forEach(en=>{if(Math.hypot(en.x-px,en.y-py,en.z-pz)<40)en.hp-=s.dmg})}
+  else if(s.t==='shd')shd=260;
+  else if(s.t==='fly'){setFlying(true);py+=8}
+  else if(s.t==='heal'){hp=Math.min(100,hp+30);document.getElementById('hp').innerText=hp}
+  else{
+    let dx=-Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=-Math.cos(yaw)*Math.cos(pitch);
+    prjs.push({x:px+dx*1.5,y:py+dy*1.5,z:pz+dz*1.5,vx:dx*1.8,vy:dy*1.8,vz:dz*1.8,col:s.col,dmg:s.dmg,frz:s.t==='frz',life:80});
+  }
+}
+
+function render(){
+  requestAnimationFrame(render);
+  if(over)return;
+  clk+=0.06;if(kick>0)kick=Math.max(0,kick-0.02);if(shd>0)shd--;
+
+  let fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  let spd=flying?0.55:0.26;
+  if(keys['KeyW']||keys['ArrowUp']){px+=fx*spd;pz+=fz*spd}
+  if(keys['KeyS']||keys['ArrowDown']){px-=fx*spd;pz-=fz*spd}
+  if(keys['KeyA']||keys['ArrowLeft']){px-=rx*spd;pz-=rz*spd}
+  if(keys['KeyD']||keys['ArrowRight']){px+=rx*spd;pz+=rz*spd}
+
+  if(flying){
+    if(keys['Space'])py+=0.35;
+    if(keys['ShiftLeft'])py=Math.max(4,py-0.35);
+  }else py=Math.max(3,py-0.35);
+
+  if(canvas.width!==window.innerWidth||canvas.height!==window.innerHeight){canvas.width=window.innerWidth;canvas.height=window.innerHeight}
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(0.53,0.81,0.92,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+  gl.uniformMatrix4fv(uPr,false,m4Persp(1.2,canvas.width/canvas.height,0.1,400));
+  gl.uniformMatrix4fv(uV,false,m4View(px,py,pz,yaw,pitch));
+  gl.uniform3fv(uLd,[0.5,1,0.3]);
+  gl.uniform1f(uAmb,sunAmb);
+
+  // Yeşil Çayır Zemini
+  drawBox(0,-0.5,0,300,0.5,300,[0.12,0.58,0.22]);
+
+  // 3D Hogwarts Kalesi Kuleleri
+  [[0,-80,9,24],[-20,-75,6,18],[20,-75,6,18],[-36,-82,5,14],[36,-82,5,14]].forEach(t=>{
+    drawBox(t[0],t[3],t[1],t[2],t[3],t[2],[0.38,0.42,0.48]);
+    drawBox(t[0],t[3]*2+3,t[1],t[2]*1.1,3,t[2]*1.1,[0.15,0.2,0.28]);
+  });
+
+  // 3D Açık Dünya Ağaçları
+  trees.forEach(t=>{
+    drawBox(t.x,2,t.z,0.6,2,0.6,[0.42,0.22,0.08]);
+    drawBox(t.x,6,t.z,2.8,3.2,2.8,[0.08,0.42,0.15]);
+  });
+
+  // Büyü Mermileri
+  for(let i=prjs.length-1;i>=0;i--){
+    let p=prjs[i];p.x+=p.vx;p.y+=p.vy;p.z+=p.vz;p.life--;
+    drawBox(p.x,p.y,p.z,0.35,0.35,0.35,p.col);
+    let hit=false;
+    for(let en of enemies)if(Math.hypot(p.x-en.x,p.y-en.y,p.z-en.z)<3){en.hp-=p.dmg;if(p.frz)en.frz=180;hit=true;break}
+    if(hit||p.life<=0)prjs.splice(i,1);
+  }
+
+  // Ruh Emiciler
+  for(let i=enemies.length-1;i>=0;i--){
+    let en=enemies[i];
+    if(en.hp<=0){enemies.splice(i,1);sc+=25;document.getElementById('sc').innerText=sc;continue}
+    let es=en.frz>0?0.04:0.13;if(en.frz>0)en.frz--;
+    let dx=px-en.x,dy=py-en.y,dz=pz-en.z,d=Math.hypot(dx,dy,dz)||1;
+    en.x+=dx/d*es;en.y+=dy/d*es;en.z+=dz/d*es;
+    let ec=en.frz>0?[0.1,0.6,0.9]:[0.06,0.08,0.12];
+    drawBox(en.x,en.y,en.z,1.1,2.2,1.1,ec,clk*0.5);
+    drawBox(en.x,en.y+2.5,en.z,0.65,0.65,0.65,[0.02,0.03,0.05]);
+    if(d<3.2&&shd<=0){hp-=0.4;document.getElementById('hp').innerText=Math.max(0,Math.ceil(hp));if(hp<=0){over=true;alert('Yenildin! Skor: '+sc);location.reload()}}
+  }
+
+  // 1. ŞAHIS (FPS) ELDEKİ 3D ASA VE 3D SÜPÜRGE
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(uV,false,new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]));
+  // Asa Sapı ve Işıklı Ucu
+  drawBox(0.55,-0.45,-1.1+kick,0.04,0.04,0.55,[0.35,0.16,0.04]);
+  drawBox(0.55,-0.45,-1.68+kick,0.06,0.06,0.06,wandCol);
+  // Süpürge (Accio büyüsü yapıldığında görünür)
+  if(flying){
+    let bob=Math.sin(clk)*0.02;
+    drawBox(0,-0.65+bob,-1.2,0.06,0.06,0.9,[0.45,0.2,0.05]);
+    drawBox(0,-0.65+bob,-2.2,0.18,0.12,0.35,[0.85,0.5,0.1]);
+  }
+}
+render();
+</script>
+</body>
+</html>
